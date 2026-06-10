@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Inventario Colmado 🇩🇴</title>
+    <style>
+        :root {
+            --primary: #0056b3;
+            --primary-dark: #004494;
+            --accent: #28a745;
+            --accent-dark: #218838;
+            --danger: #dc3545;
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --text: #1a1a1a;
+            --text-light: #6c757d;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+
+        body { background-color: var(--bg); color: var(--text); padding: 15px; padding-bottom: 80px; }
+
+        .container { max-width: 800px; margin: 0 auto; }
+
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 1.8rem; color: var(--primary); font-weight: 800; }
+        header p { color: var(--text-light); font-size: 0.95rem; margin-top: 5px; }
+
+        /* --- BUSCADOR --- */
+        .search-box { position: relative; margin-bottom: 20px; }
+        .search-box input {
+            width: 100%; padding: 16px 20px 16px 50px; font-size: 16px; /* 16px previene zoom en iOS */
+            border: 2px solid #e1e4e8; border-radius: 12px; outline: none; background: white;
+            transition: all 0.2s;
+        }
+        .search-box input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,86,179,0.1); }
+        .search-box::before {
+            content: "🔍"; position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 1.2rem;
+        }
+
+        /* --- FORMULARIO --- */
+        .add-form {
+            background: var(--card-bg); padding: 20px; border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px;
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px;
+        }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group.full-width { grid-column: 1 / -1; }
+        
+        .form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-light); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-group input {
+            padding: 14px; border: 1.5px solid #e1e4e8; border-radius: 10px; font-size: 16px; outline: none;
+        }
+        .form-group input:focus { border-color: var(--primary); }
+
+        .btn-add {
+            grid-column: 1 / -1; background-color: var(--accent); color: white; border: none;
+            padding: 16px; font-size: 1.1rem; font-weight: 700; border-radius: 10px;
+            cursor: pointer; transition: transform 0.1s, background 0.2s;
+            box-shadow: 0 4px 0 var(--accent-dark);
+        }
+        .btn-add:active { transform: translateY(4px); box-shadow: none; }
+
+        /* --- LISTA DE PRODUCTOS (Diseño Híbrido: Tabla en PC, Tarjetas en Móvil) --- */
+        .inventory-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .inventory-header h2 { font-size: 1.3rem; color: var(--text); }
+        
+        .btn-export {
+            background: white; border: 1.5px solid var(--primary); color: var(--primary);
+            padding: 8px 15px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+        }
+
+        .product-list { display: flex; flex-direction: column; gap: 12px; }
+
+        .product-card {
+            background: var(--card-bg); border-radius: 12px; padding: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04); display: flex; justify-content: space-between; align-items: center;
+            border-left: 5px solid var(--primary);
+        }
+
+        .prod-info { flex: 1; }
+        .prod-name { font-size: 1.1rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+        .prod-cat { 
+            display: inline-block; background: #e9ecef; color: #495057; 
+            padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; 
+        }
+        .prod-price { font-size: 1.3rem; font-weight: 800; color: var(--accent); margin-top: 5px; }
+
+        .btn-delete {
+            background: #fff0f0; color: var(--danger); border: none;
+            width: 45px; height: 45px; border-radius: 10px; font-size: 1.2rem;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            margin-left: 15px; transition: background 0.2s;
+        }
+        .btn-delete:active { background: var(--danger); color: white; }
+
+        .empty-state {
+            text-align: center; padding: 40px 20px; color: var(--text-light);
+            background: white; border-radius: 12px; border: 2px dashed #cbd5e0;
+        }
+
+        /* --- NOTIFICACIÓN TOAST --- */
+        .toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: #333; color: white; padding: 12px 24px; border-radius: 50px;
+            font-size: 0.95rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1000;
+        }
+        .toast.show { opacity: 1; }
+
+        /* --- RESPONSIVE PARA PC --- */
+        @media (min-width: 768px) {
+            .add-form { grid-template-columns: 2fr 1fr 1.5fr auto; align-items: end; }
+            .form-group.full-width { grid-column: auto; }
+            .btn-add { grid-column: auto; width: 100%; box-shadow: 0 4px 0 var(--accent-dark); }
+            
+            .product-list { display: table; width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+            .product-card { display: table-row; border-left: none; border-bottom: 1px solid #f0f2f5; border-radius: 0; }
+            .product-card:last-child { border-bottom: none; }
+            .prod-info { display: table-cell; vertical-align: middle; padding: 16px; }
+            .prod-name { margin-bottom: 0; }
+            .prod-cat { margin-left: 10px; }
+            .prod-price { display: table-cell; vertical-align: middle; padding: 16px; text-align: right; width: 150px; }
+            .btn-delete { display: table-cell; vertical-align: middle; width: 80px; margin: 0; background: transparent; border-radius: 0; }
+            .btn-delete:hover { background: #fff0f0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>🛒 Inventario Colmado</h1>
+            <p>Sistema rápido de registro y búsqueda</p>
+        </header>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Buscar por nombre o categoría...">
+        </div>
+
+        <div class="add-form">
+            <div class="form-group full-width">
+                <label for="prodName">Nombre del Producto *</label>
+                <input type="text" id="prodName" placeholder="Ej: Cerveza Presidente 6 pack">
+            </div>
+            <div class="form-group">
+                <label for="prodPrice">Precio (RD$) *</label>
+                <input type="number" id="prodPrice" placeholder="0.00" min="0" step="0.01">
+            </div>
+            <div class="form-group">
+                <label for="prodCat">Categoría</label>
+                <input type="text" id="prodCat" placeholder="Ej: Bebidas">
+            </div>
+            <button class="btn-add" onclick="addProduct()">+ Agregar al Inventario</button>
+        </div>
+
+        <div class="inventory-header">
+            <h2 id="countDisplay">0 Productos</h2>
+            <button class="btn-export" onclick="exportToCSV()">📥 Descargar Excel</button>
+        </div>
+
+        <div id="productList" class="product-list">
+            <!-- Los productos se insertan aquí -->
+        </div>
+        
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <h3>📦 Inventario Vacío</h3>
+            <p>Agrega tu primer producto usando el formulario de arriba.</p>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Producto agregado</div>
+
+    <script>
+        // --- LÓGICA DEL SISTEMA ---
+        let inventory = JSON.parse(localStorage.getItem('colmadoInventory_v2')) || [];
+        const productList = document.getElementById('productList');
+        const emptyState = document.getElementById('emptyState');
+        const searchInput = document.getElementById('searchInput');
+        const countDisplay = document.getElementById('countDisplay');
+
+        // Formateador de moneda dominicana
+        const formatDOP = (price) => {
+            return new Intl.NumberFormat('es-DO', { style: 'currency', currency: 'DOP' }).format(price);
+        };
+
+        function saveToLocal() {
+            localStorage.setItem('colmadoInventory_v2', JSON.stringify(inventory));
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        function renderTable(dataToRender) {
+            productList.innerHTML = '';
+            countDisplay.textContent = `${dataToRender.length} Producto${dataToRender.length !== 1 ? 's' : ''}`;
+
+            if (dataToRender.length === 0) {
+                emptyState.style.display = 'block';
+                if(inventory.length > 0) {
+                    emptyState.innerHTML = "<h3>🔍 Sin resultados</h3><p>No se encontró ningún producto con ese nombre.</p>";
+                } else {
+                    emptyState.innerHTML = "<h3>📦 Inventario Vacío</h3><p>Agrega tu primer producto usando el formulario de arriba.</p>";
+                }
+                return;
+            } else {
+                emptyState.style.display = 'none';
+            }
+
+            dataToRender.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                const categoryHtml = item.category ? `<span class="prod-cat">${item.category}</span>` : '';
+                
+                card.innerHTML = `
+                    <div class="prod-info">
+                        <div class="prod-name">${item.name}</div>
+                        ${categoryHtml}
+                    </div>
+                    <div class="prod-price">${formatDOP(item.price)}</div>
+                    <button class="btn-delete" onclick="deleteProduct(${item.id})" title="Eliminar">🗑️</button>
+                `;
+                productList.appendChild(card);
+            });
+        }
+
+        function addProduct() {
+            const nameInput = document.getElementById('prodName');
+            const priceInput = document.getElementById('prodPrice');
+            const catInput = document.getElementById('prodCat');
+
+            const name = nameInput.value.trim();
+            const price = parseFloat(priceInput.value);
+            const category = catInput.value.trim();
+
+            if (!name || isNaN(price)) {
+                showToast('⚠️ Nombre y precio son obligatorios');
+                return;
+            }
+
+            const newProduct = {
+                id: Date.now(),
+                name: name.charAt(0).toUpperCase() + name.slice(1), // Primera letra mayúscula
+                price: price,
+                category: category.charAt(0).toUpperCase() + category.slice(1)
+            };
+
+            inventory.unshift(newProduct); // Agrega al principio
+            saveToLocal();
+            
+            nameInput.value = '';
+            priceInput.value = '';
+            catInput.value = '';
+            nameInput.focus();
+
+            showToast('✅ Producto agregado');
+            filterProducts(); // Mantiene la búsqueda si hay una activa
+        }
+
+        function deleteProduct(id) {
+            if(confirm('¿Seguro que deseas eliminar este producto?')) {
+                inventory = inventory.filter(item => item.id !== id);
+                saveToLocal();
+                showToast('🗑️ Producto eliminado');
+                filterProducts();
+            }
+        }
+
+        function filterProducts() {
+            const searchTerm = searchInput.value.toLowerCase().trim();
+            const filtered = inventory.filter(item => 
+                item.name.toLowerCase().includes(searchTerm) || 
+                (item.category && item.category.toLowerCase().includes(searchTerm))
+            );
+            renderTable(filtered);
+        }
+
+        // --- EXPORTAR A EXCEL (CSV) ---
+        function exportToCSV() {
+            if (inventory.length === 0) {
+                showToast('⚠️ No hay datos para exportar');
+                return;
+            }
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // \uFEFF es para que Excel lea tildes correctamente
+            csvContent += "Nombre,Precio,Categoria\n";
+            
+            inventory.forEach(item => {
+                const row = `"${item.name}",${item.price},"${item.category || 'Sin categoría'}"`;
+                csvContent += row + "\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "inventario_colmado.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('📥 Archivo descargado');
+        }
+
+        // Event Listeners
+        searchInput.addEventListener('input', filterProducts);
+        document.getElementById('prodPrice').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') addProduct();
+        });
+
+        // Inicializar
+        renderTable(inventory);
+    </script>
+</body>
+</html>
